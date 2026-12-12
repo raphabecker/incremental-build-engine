@@ -2,7 +2,37 @@
 
 Incremental Build Engine is a local build tool for projects that declare task inputs, outputs, and dependencies. Its goal is to reuse verified build outputs and run independent tasks concurrently.
 
-The current milestone provides the development setup. Build commands and task configuration are planned for later milestones.
+The configuration loader validates task declarations. Graph validation and the build CLI are planned for later milestones.
+
+## Configuration
+
+Define tasks in a JSON file at the project root. Each task has a unique `id` and a `command`. The `args`, `inputs`, `outputs`, and `dependsOn` arrays and the `env` object are optional. `maxParallel` is a positive integer and defaults to one worker.
+
+```json
+{
+  "maxParallel": 2,
+  "tasks": [
+    {
+      "id": "compile",
+      "command": "node",
+      "args": ["scripts/compile.mjs"],
+      "inputs": ["scripts/compile.mjs", "src"],
+      "outputs": ["dist/app.js"],
+      "env": { "BUILD_MODE": "production" }
+    },
+    {
+      "id": "package",
+      "command": "node",
+      "args": ["scripts/package.mjs"],
+      "inputs": ["scripts/package.mjs", "dist/app.js"],
+      "outputs": ["dist/package.zip"],
+      "dependsOn": ["compile"]
+    }
+  ]
+}
+```
+
+Input and output paths are relative to the configuration file's directory. Inputs can be files or directories. Each output must name a file owned by one task. Use portable filenames and declare paths outside the reserved `.incremental-build` directory. The loader accepts missing paths and rejects paths that traverse existing symlinks or junctions.
 
 ## Development
 
