@@ -1,5 +1,6 @@
 import { readFile, realpath } from 'node:fs/promises';
 import { dirname, posix, resolve } from 'node:path';
+import { TaskGraph } from '../graph/task-graph.ts';
 import type { BuildConfig, TaskConfig } from '../types/config.ts';
 import {
   containsPath,
@@ -106,23 +107,6 @@ function readTask(value: unknown, index: number): TaskConfig {
   };
 }
 
-function validateDependencies(tasks: readonly TaskConfig[]): void {
-  const ids = new Set<string>();
-  for (const { id } of tasks) {
-    if (ids.has(id)) {
-      throw new Error(`Duplicate task ID ${JSON.stringify(id)}`);
-    }
-    ids.add(id);
-  }
-  for (const task of tasks) {
-    for (const dependency of task.dependsOn) {
-      if (!ids.has(dependency)) {
-        throw new Error(`Task ${JSON.stringify(task.id)} depends on unknown task ${JSON.stringify(dependency)}`);
-      }
-    }
-  }
-}
-
 function validateOutputs(tasks: readonly TaskConfig[]): void {
   const owners = new Map<string, string>();
   for (const task of tasks) {
@@ -170,9 +154,9 @@ function parseConfig(contents: string, projectRoot: string): BuildConfig {
   }
 
   const tasks = config.tasks.map(readTask);
-  validateDependencies(tasks);
+  const graph = new TaskGraph(tasks);
   validateOutputs(tasks);
-  return { projectRoot, maxParallel, tasks };
+  return { projectRoot, maxParallel, tasks, graph };
 }
 
 export async function loadConfig(configPath: string): Promise<BuildConfig> {

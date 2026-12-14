@@ -2,7 +2,7 @@
 
 Incremental Build Engine is a local build tool for projects that declare task inputs, outputs, and dependencies. Its goal is to reuse verified build outputs and run independent tasks concurrently.
 
-The configuration loader validates task declarations. Graph validation and the build CLI are planned for later milestones.
+The configuration loader validates task declarations and constructs a dependency graph. The build CLI is planned for a later milestone.
 
 ## Configuration
 
@@ -33,6 +33,8 @@ Define tasks in a JSON file at the project root. Each task has a unique `id` and
 ```
 
 Input and output paths are relative to the configuration file's directory. Inputs can be files or directories. Each output must name a file owned by one task. Use portable filenames and declare paths outside the reserved `.incremental-build` directory. The loader accepts missing paths and rejects paths that traverse existing symlinks or junctions.
+
+Use `dependsOn` to list the tasks that must complete first, including tasks that produce any of your task's inputs. Task declarations can appear in any order. The loader rejects cycles and lists the tasks in the cycle so you can identify the dependencies to change.
 
 ## Development
 

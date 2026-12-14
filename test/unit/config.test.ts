@@ -40,7 +40,9 @@ test('loads task options and resolves paths relative to the configuration file',
     ],
   });
 
-  assert.deepEqual(await loadConfig(filename), {
+  const { graph, ...config } = await loadConfig(filename);
+  assert.deepEqual(graph.topologicalOrder(), ['prepare', 'compile']);
+  assert.deepEqual(config, {
     projectRoot: await realpath(configDirectory),
     maxParallel: 3,
     tasks: [
@@ -68,6 +70,17 @@ test('includes the configuration filename in read and JSON errors', async (t) =>
   await assert.rejects(loadConfig(filename), /build\.json.*\n.*ENOENT/u);
   await writeFile(filename, '{"tasks": [}');
   await assert.rejects(loadConfig(filename), /build\.json.*\nInvalid JSON/u);
+});
+
+test('reports the configuration filename and the task cycle', async (t) => {
+  const filename = await writeConfig(await project(t), {
+    tasks: [
+      { ...baseTask, dependsOn: ['prepare'] },
+      { id: 'prepare', command: 'node', dependsOn: ['compile'] },
+    ],
+  });
+
+  await assert.rejects(loadConfig(filename), /build\.json.*\nDependency cycle detected \(compile -> prepare -> compile\)/u);
 });
 
 const invalidDefinitions = [
