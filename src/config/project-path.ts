@@ -1,3 +1,4 @@
+import type { Stats } from 'node:fs';
 import { lstat } from 'node:fs/promises';
 import { join, posix } from 'node:path';
 
@@ -34,25 +35,32 @@ export function normalizeProjectPath(value: string, field: string): string {
   return normalized;
 }
 
-async function statIfPresent(path: string) {
+export function hasFileErrorCode(error: unknown, code: string): boolean {
+  return error instanceof Error && 'code' in error && error.code === code;
+}
+
+export async function statIfPresent(path: string): Promise<Stats | undefined> {
   try {
     return await lstat(path);
   } catch (error) {
-    if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
+    if (hasFileErrorCode(error, 'ENOENT')) {
       return undefined;
     }
     throw error;
   }
 }
 
-export async function validateExistingProjectPath(
+export async function inspectProjectPath(
   projectRoot: string,
   projectPath: string,
   kind: 'input' | 'output',
   taskId: string,
-): Promise<void> {
-  const parts = projectPath.split('/');
+): Promise<Stats | undefined> {
   const description = `Task ${JSON.stringify(taskId)} ${kind} ${JSON.stringify(projectPath)}`;
+  if (normalizeProjectPath(projectPath, description) !== projectPath) {
+    throw new Error(`${description} must use a normalized project path`);
+  }
+  const parts = projectPath.split('/');
   let currentPath = projectRoot;
 
   for (const [index, part] of parts.entries()) {
@@ -69,9 +77,12 @@ export async function validateExistingProjectPath(
       if (!info.isDirectory()) {
         throw new Error(`${description} has a parent that is not a directory at ${JSON.stringify(currentPath)}`);
       }
-    } else if (!info.isFile() && (kind === 'output' || !info.isDirectory())) {
+      continue;
+    }
+    if (!info.isFile() && (kind === 'output' || !info.isDirectory())) {
       const expected = kind === 'output' ? 'a regular file' : 'a regular file or directory';
       throw new Error(`${description} must be ${expected}`);
     }
+    return info;
   }
 }

@@ -4,9 +4,9 @@ import { TaskGraph } from '../graph/task-graph.ts';
 import type { BuildConfig, TaskConfig } from '../types/config.ts';
 import {
   containsPath,
+  inspectProjectPath,
   normalizeProjectPath,
   pathCollisionKey,
-  validateExistingProjectPath,
 } from './project-path.ts';
 
 function record(value: unknown, field: string): Record<string, unknown> {
@@ -168,10 +168,10 @@ export async function loadConfig(configPath: string): Promise<BuildConfig> {
 
     for (const task of config.tasks) {
       for (const input of task.inputs) {
-        await validateExistingProjectPath(projectRoot, input, 'input', task.id);
+        await inspectProjectPath(projectRoot, input, 'input', task.id);
       }
       for (const output of task.outputs) {
-        await validateExistingProjectPath(projectRoot, output, 'output', task.id);
+        await inspectProjectPath(projectRoot, output, 'output', task.id);
       }
     }
 

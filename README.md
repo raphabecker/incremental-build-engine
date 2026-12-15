@@ -36,6 +36,12 @@ Input and output paths are relative to the configuration file's directory. Input
 
 Use `dependsOn` to list the tasks that must complete first, including tasks that produce any of your task's inputs. Task declarations can appear in any order. The loader rejects cycles and lists the tasks in the cycle so you can identify the dependencies to change.
 
+## Fingerprints and cache
+
+The engine fingerprints file contents with SHA-256. Input snapshots include relative paths, file types, permissions, and missing paths. Task keys also include the task configuration, dependency results, project directory, Node.js version, platform, architecture, and effective environment. Declare scripts, lockfiles, and other files that can affect a task's output as inputs.
+
+The local cache stores one versioned record per task in `.incremental-build/`. It writes successful results after verifying the expected outputs. Cached artifacts stay at their declared paths, where the engine can verify their contents before reuse. Missing or invalid metadata is a cache miss.
+
 ## Development
 
 Use Node.js 24 and npm. Install the development dependencies, then type-check, test, and compile the project.
