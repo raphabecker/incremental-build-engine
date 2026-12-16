@@ -127,11 +127,18 @@ export class TaskCache {
   }
 
   async verifyOutputs(task: TaskConfig, entry: CachedTask): Promise<boolean> {
+    return await this.outputStatus(task, entry) === 'verified';
+  }
+
+  async outputStatus(task: TaskConfig, entry: CachedTask): Promise<'verified' | 'missing' | 'changed'> {
     if (entry.taskId !== task.id) {
-      return false;
+      return 'changed';
     }
     const outputs = await fingerprintOutputs(this.#projectRoot, task);
-    return hashOutputs(outputs) === entry.outputsHash;
+    if (outputs.some((output) => output.kind === 'missing')) {
+      return 'missing';
+    }
+    return hashOutputs(outputs) === entry.outputsHash ? 'verified' : 'changed';
   }
 
   async invalidate(taskId: string): Promise<void> {

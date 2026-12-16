@@ -42,6 +42,12 @@ The engine fingerprints file contents with SHA-256. Input snapshots include rela
 
 The local cache stores one versioned record per task in `.incremental-build/`. It writes successful results after verifying the expected outputs. Cached artifacts stay at their declared paths, where the engine can verify their contents before reuse. Missing or invalid metadata is a cache miss.
 
+## Incremental planning
+
+The planner evaluates the selected tasks and their prerequisites in topological order. It explains each decision using cache availability, changes to the task fingerprint, or the state of its expected outputs.
+
+When a prerequisite needs to run, the planner defers its dependents until their prerequisite results are available. If a task repairs an artifact and reproduces the previous task and output fingerprints, its dependents can still reuse their cached results.
+
 ## Development
 
 Use Node.js 24 and npm. Install the development dependencies, then type-check, test, and compile the project.

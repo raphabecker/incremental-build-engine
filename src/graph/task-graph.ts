@@ -119,6 +119,12 @@ export class TaskGraph {
     return this.#order.filter((id) => dependencies.has(id));
   }
 
+  /** Returns the selected tasks and all their prerequisites in topological order. */
+  dependencyClosure(taskIds: readonly string[]): readonly string[] {
+    const required = reachableFrom(taskIds, this.#dependencies);
+    return this.#order.filter((id) => required.has(id));
+  }
+
   /** Returns the changed tasks and their transitive dependents in topological order. */
   affectedTasks(changedTaskIds: readonly string[]): readonly string[] {
     const affected = reachableFrom(changedTaskIds, this.#dependents);
