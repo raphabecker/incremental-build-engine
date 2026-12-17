@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, open, readFile, rename, rm } from 'node:fs/promises';
+import { open, readFile, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   cacheDirectoryName,
@@ -10,6 +10,7 @@ import {
 import { fingerprintOutputs, hashJson, hashOutputs, type FileFingerprint } from '../hashing/content.ts';
 import { assembleFingerprint, type TaskFingerprint } from '../hashing/task-fingerprint.ts';
 import type { TaskConfig } from '../types/config.ts';
+import { cacheDirectoryExists, ensureCacheDirectory } from './cache-directory.ts';
 
 const schemaVersion = 1;
 
@@ -99,16 +100,8 @@ export class TaskCache {
     return join(this.#directory, `${hashJson(taskId)}.json`);
   }
 
-  async #directoryExists(): Promise<boolean> {
-    const info = await statIfPresent(this.#directory);
-    if (info && !info.isDirectory()) {
-      throw new Error(`Cache path ${JSON.stringify(this.#directory)} must be a directory without symbolic links`);
-    }
-    return info !== undefined;
-  }
-
   async read(taskId: string): Promise<CachedTask | undefined> {
-    if (!await this.#directoryExists()) {
+    if (!await cacheDirectoryExists(this.#directory)) {
       return undefined;
     }
     const filename = this.#entryPath(taskId);
@@ -142,7 +135,7 @@ export class TaskCache {
   }
 
   async invalidate(taskId: string): Promise<void> {
-    if (await this.#directoryExists()) {
+    if (await cacheDirectoryExists(this.#directory)) {
       await rm(this.#entryPath(taskId), { force: true });
     }
   }
@@ -167,8 +160,7 @@ export class TaskCache {
       outputs,
       outputsHash: hashOutputs(outputs),
     };
-    await mkdir(this.#directory, { recursive: true });
-    await this.#directoryExists();
+    await ensureCacheDirectory(this.#directory);
 
     const temporary = join(this.#directory, `${randomUUID()}.tmp`);
     const file = await open(temporary, 'wx');

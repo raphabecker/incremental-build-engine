@@ -48,6 +48,14 @@ The planner evaluates the selected tasks and their prerequisites in topological 
 
 When a prerequisite needs to run, the planner defers its dependents until their prerequisite results are available. If a task repairs an artifact and reproduces the previous task and output fingerprints, its dependents can still reuse their cached results.
 
+## Task execution
+
+The scheduler dispatches ready tasks in task ID order up to `maxParallel`. A failed task blocks its dependents while independent tasks continue. Before rebuilding a task, the engine invalidates its previous cache record and removes its declared outputs. A successful command must recreate those outputs before the engine records success.
+
+Commands run directly with their declared arguments and the project root as the working directory. On Windows, use an executable or an interpreter such as `node` for scripts. Use trusted project commands. They run with the current user's permissions and can access the filesystem and network. The executor captures UTF-8 standard output and standard error, exit status, and elapsed time.
+
+The scheduler accepts an `AbortSignal`. Cancellation stops scheduling and terminates the direct child processes. Commands that start descendants are responsible for their cleanup. A project lock allows one build at a time. After abrupt termination, remove the empty `.incremental-build/build.lock` directory once you confirm the project has no active build.
+
 ## Development
 
 Use Node.js 24 and npm. Install the development dependencies, then type-check, test, and compile the project.
