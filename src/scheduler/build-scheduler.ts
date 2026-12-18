@@ -1,15 +1,14 @@
-import { rm } from 'node:fs/promises';
-import { join } from 'node:path';
 import { withProjectLock } from '../cache/cache-directory.ts';
 import { TaskCache, type CachedTask } from '../cache/task-cache.ts';
-import { inspectProjectPath } from '../config/project-path.ts';
 import { executeTask, type ExecutionResult } from '../executor/task-executor.ts';
+import { removeTaskOutputs } from '../executor/task-outputs.ts';
 import { BuildPlanner, type PlanReason } from '../planner/build-planner.ts';
 import type { BuildConfig, TaskConfig } from '../types/config.ts';
 
 export interface BuildOptions {
   readonly targets?: readonly string[];
   readonly maxParallel?: number;
+  readonly force?: boolean;
   readonly signal?: AbortSignal;
 }
 
@@ -39,6 +38,7 @@ interface TaskRunner {
   readonly planner: BuildPlanner;
   readonly cache: TaskCache;
   readonly signal: AbortSignal | undefined;
+  readonly force: boolean;
 }
 
 function executionFailure(result: ExecutionResult): string | undefined {
@@ -54,7 +54,7 @@ function executionFailure(result: ExecutionResult): string | undefined {
 }
 
 async function runTask(
-  { projectRoot, planner, cache, signal }: TaskRunner,
+  { projectRoot, planner, cache, signal, force }: TaskRunner,
   task: TaskConfig,
   prerequisites: readonly CachedTask[],
 ): Promise<CompletedTask> {
@@ -63,7 +63,7 @@ async function runTask(
   let execution: ExecutionResult | undefined;
   try {
     signal?.throwIfAborted();
-    const decision = await planner.planTask(taskId, prerequisites);
+    const decision = await planner.planTask(taskId, prerequisites, force);
     signal?.throwIfAborted();
     reasons = decision.reasons;
     if (decision.action === 'skip') {
@@ -71,13 +71,7 @@ async function runTask(
     }
 
     await cache.invalidate(taskId);
-    for (const output of task.outputs) {
-      signal?.throwIfAborted();
-      const info = await inspectProjectPath(projectRoot, output, 'output', taskId);
-      if (info) {
-        await rm(join(projectRoot, output), { force: true });
-      }
-    }
+    await removeTaskOutputs(projectRoot, task, signal);
 
     execution = await executeTask(task, { cwd: projectRoot, environment: planner.environmentFor(taskId), signal });
     signal?.throwIfAborted();
@@ -106,9 +100,10 @@ async function schedule(
   taskIds: readonly string[],
   maxParallel: number,
   signal: AbortSignal | undefined,
+  force: boolean,
 ): Promise<BuildResult> {
   const { graph, projectRoot } = config;
-  const runner = { projectRoot, planner: new BuildPlanner(config), cache: new TaskCache(projectRoot), signal };
+  const runner = { projectRoot, planner: new BuildPlanner(config), cache: new TaskCache(projectRoot), signal, force };
   const tasks = new Map(config.tasks.map((task) => [task.id, task]));
   for (const id of taskIds) {
     if (!tasks.has(id)) {
@@ -201,5 +196,5 @@ export async function runBuild(config: BuildConfig, options: BuildOptions = {}):
   if (taskIds.length === 0 || options.signal?.aborted) {
     return { tasks: taskIds.map((taskId) => ({ taskId, status: 'cancelled' })), cancelled: options.signal?.aborted ?? false };
   }
-  return withProjectLock(config.projectRoot, () => schedule(config, taskIds, maxParallel, options.signal));
+  return withProjectLock(config.projectRoot, () => schedule(config, taskIds, maxParallel, options.signal, options.force ?? false));
 }

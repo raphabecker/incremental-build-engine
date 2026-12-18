@@ -2,7 +2,50 @@
 
 Incremental Build Engine is a local build tool for projects that declare task inputs, outputs, and dependencies. Its goal is to reuse verified build outputs and run independent tasks concurrently.
 
-The configuration loader validates task declarations and constructs a dependency graph. The build CLI is planned for a later milestone.
+The command-line interface loads task declarations, constructs a dependency graph, and executes incremental builds.
+
+## Quick start
+
+Use Node.js 24 and npm. From the repository root, install the development dependencies and compile the CLI.
+
+```sh
+npm ci
+npm run build
+node dist/cli/main.js --help
+```
+
+Build the reports example twice to observe cache reuse.
+
+```sh
+node dist/cli/main.js build --config examples/reports/build.json
+node dist/cli/main.js build --config examples/reports/build.json
+node dist/cli/main.js status --config examples/reports/build.json
+```
+
+The first build generates `examples/reports/dist/report.md`. The second reuses all verified results. Change a quantity in `examples/reports/data/sales.json`, then run the same build command to rebuild the sales summary and report while reusing the stock summary.
+
+The library example stages two independent JavaScript modules and produces a package manifest and checksums in `examples/library/dist/`.
+
+```sh
+node dist/cli/main.js graph --config examples/library/build.json
+node dist/cli/main.js build package --config examples/library/build.json --jobs 2
+```
+
+## CLI commands
+
+Run `node dist/cli/main.js <command> [task ...] [options]` or `npm run ibe -- <command> [task ...] [options]`.
+
+| Command | Behavior |
+| --- | --- |
+| `build` | Execute required tasks and report execution, skipped tasks, failures, and blocked tasks. |
+| `plan` | Show whether tasks will run, skip, or wait for prerequisite results. |
+| `status` | Show current task validity as up-to-date, dirty, or pending. |
+| `graph` | List tasks in topological order with their direct prerequisites. |
+| `clean` | Remove declared output files and cache records. |
+
+The default configuration is `build.json` in the current directory. Specify another file with `--config <path>` (`-c`). Task names select the tasks and their prerequisite closure for build, plan, status, and graph. Clean affects only the explicitly selected tasks, or all declared tasks and cache records when invoked without task names.
+
+Use `--jobs <number>` (`-j`) to override build concurrency and `--force` (`-f`) to rebuild the entire selected closure. Successful commands exit with code 0. Build failures and invalid commands exit with code 1. An interrupted build exits with code 130 for SIGINT or 143 for SIGTERM.
 
 ## Configuration
 

@@ -1,0 +1,27 @@
+{
+  "maxParallel": 2,
+  "tasks": [
+    {
+      "id": "sales",
+      "command": "node",
+      "args": ["build.mjs", "sales"],
+      "inputs": ["build.mjs", "data/sales.json"],
+      "outputs": ["dist/sales.json"]
+    },
+    {
+      "id": "stock",
+      "command": "node",
+      "args": ["build.mjs", "stock"],
+      "inputs": ["build.mjs", "data/stock.json"],
+      "outputs": ["dist/stock.json"]
+    },
+    {
+      "id": "report",
+      "command": "node",
+      "args": ["build.mjs", "report"],
+      "inputs": ["build.mjs", "dist/sales.json", "dist/stock.json"],
+      "outputs": ["dist/report.md"],
+      "dependsOn": ["sales", "stock"]
+    }
+  ]
+}

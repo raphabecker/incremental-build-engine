@@ -1,0 +1,4 @@
+[
+  { "product": "notebook", "quantity": 4, "unitPriceCents": 350 },
+  { "product": "pen", "quantity": 10, "unitPriceCents": 125 }
+]

@@ -1,3 +1,5 @@
 /node_modules/
 /dist/
 /.incremental-build/
+/examples/*/dist/
+/examples/*/.incremental-build/

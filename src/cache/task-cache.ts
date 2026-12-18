@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { open, readFile, rename, rm } from 'node:fs/promises';
+import { open, readFile, readdir, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import {
   cacheDirectoryName,
@@ -137,6 +137,19 @@ export class TaskCache {
   async invalidate(taskId: string): Promise<void> {
     if (await cacheDirectoryExists(this.#directory)) {
       await rm(this.#entryPath(taskId), { force: true });
+    }
+  }
+
+  /** Clear task records and temporary cache files while the project lock is held. */
+  async clear(): Promise<void> {
+    if (!await cacheDirectoryExists(this.#directory)) {
+      return;
+    }
+    const metadataFile = /^(?:[a-f0-9]{64}\.json|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}\.tmp)$/u;
+    for (const entry of await readdir(this.#directory, { withFileTypes: true })) {
+      if (metadataFile.test(entry.name) && (entry.isFile() || entry.isSymbolicLink())) {
+        await rm(join(this.#directory, entry.name), { force: true });
+      }
     }
   }
 

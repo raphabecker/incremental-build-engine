@@ -3,6 +3,7 @@ import { fingerprintTask, taskEnvironment, type TaskFingerprint } from '../hashi
 import type { BuildConfig, TaskConfig } from '../types/config.ts';
 
 const messages = {
+  'forced-rebuild': 'A full rebuild was requested',
   'cache-miss': 'No valid successful cache record exists',
   'configuration-changed': 'Task configuration changed',
   'inputs-changed': 'Task inputs changed',
@@ -109,12 +110,15 @@ export class BuildPlanner {
   }
 
   /** Evaluate a task using the successful results from its direct prerequisites. */
-  async planTask(taskId: string, dependencies: readonly CachedTask[]): Promise<ReadyDecision> {
+  async planTask(taskId: string, dependencies: readonly CachedTask[], force = false): Promise<ReadyDecision> {
     const task = this.#task(taskId);
     const results = dependencies.map((dependency) => ({
       id: dependency.taskId, taskKey: dependency.fingerprint.key, outputsHash: dependency.outputsHash,
     }));
     const fingerprint = await fingerprintTask(this.#config.projectRoot, task, results, this.environmentFor(taskId));
+    if (force) {
+      return { taskId, action: 'run', fingerprint, reasons: [reason('forced-rebuild')] };
+    }
     const cached = await this.#cache.read(taskId);
     if (!cached) {
       return { taskId, action: 'run', fingerprint, reasons: [reason('cache-miss')] };

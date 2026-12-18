@@ -5,11 +5,15 @@
   "description": "A standalone incremental build engine for local projects.",
   "type": "module",
   "license": "MIT",
+  "bin": {
+    "ibe": "dist/cli/main.js"
+  },
   "engines": {
     "node": ">=24"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
+    "ibe": "node dist/cli/main.js",
     "typecheck": "tsc -p tsconfig.test.json",
     "test": "node --test \"test/**/*.test.ts\""
   },
