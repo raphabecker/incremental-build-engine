@@ -32,12 +32,17 @@ function sortedEntries(values: Readonly<NodeJS.ProcessEnv>): [string, string][] 
 export function taskEnvironment(
   overrides: TaskConfig['env'],
   inherited: Readonly<NodeJS.ProcessEnv> = process.env,
+  inheritEnv?: TaskConfig['inheritEnv'],
 ): Record<string, string> {
   const environment = new Map<string, string>();
   const normalizeKey = (key: string) => process.platform === 'win32' ? key.toUpperCase() : key;
+  // Program lookup and Windows process startup depend on these inherited values.
+  const allowed = inheritEnv === undefined ? undefined : new Set([
+    ...inheritEnv, 'PATH', ...(process.platform === 'win32' ? ['SystemRoot'] : []),
+  ].map(normalizeKey));
   for (const [key, value] of sortedEntries(inherited)) {
     const name = normalizeKey(key);
-    if (!environment.has(name)) {
+    if ((!allowed || allowed.has(name)) && !environment.has(name)) {
       environment.set(name, value);
     }
   }
@@ -56,7 +61,7 @@ export async function fingerprintTask(
   projectRoot: string,
   task: TaskConfig,
   dependencies: readonly DependencyFingerprint[],
-  environment: Readonly<NodeJS.ProcessEnv> = taskEnvironment(task.env),
+  environment: Readonly<NodeJS.ProcessEnv> = taskEnvironment(task.env, undefined, task.inheritEnv),
 ): Promise<TaskFingerprint> {
   const declaredDependencies = [...task.dependsOn].sort();
   const byId = new Map(dependencies.map((dependency) => [dependency.id, dependency]));
@@ -74,6 +79,7 @@ export async function fingerprintTask(
   const configurationHash = hashJson([
     task.id, task.command, task.args, [...task.inputs].sort(), [...task.outputs].sort(),
     declaredDependencies, sortedEntries(task.env),
+    ...(task.inheritEnv === undefined ? [] : [[...task.inheritEnv].sort()]),
   ]);
   const inputsHash = hashJson(await fingerprintInputs(projectRoot, task));
   const dependenciesHash = hashJson(results);

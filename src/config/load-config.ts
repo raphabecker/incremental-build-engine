@@ -67,6 +67,20 @@ function pathList(value: unknown, field: string, kind: 'input' | 'output'): stri
   return paths;
 }
 
+function checkEnvironmentName(key: string, field: string): void {
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/u.test(key)) {
+    throw new Error(`${field} contains invalid environment variable name ${JSON.stringify(key)}`);
+  }
+}
+
+function inheritedEnvironment(value: unknown, field: string): string[] | undefined {
+  if (value === undefined) return undefined;
+  const names = textList(value, field);
+  checkUnique(names, field, (name) => name.toLowerCase());
+  for (const name of names) checkEnvironmentName(name, field);
+  return names;
+}
+
 function environment(value: unknown, field: string): Readonly<Record<string, string>> {
   if (value === undefined) {
     return {};
@@ -74,9 +88,7 @@ function environment(value: unknown, field: string): Readonly<Record<string, str
   const entries = Object.entries(record(value, field));
   checkUnique(entries.map(([key]) => key), field, (key) => key.toLowerCase());
   return Object.fromEntries(entries.map(([key, entry]) => {
-    if (!/^[A-Za-z_][A-Za-z0-9_]*$/u.test(key)) {
-      throw new Error(`${field} contains invalid environment variable name ${JSON.stringify(key)}`);
-    }
+    checkEnvironmentName(key, field);
     return [key, text(entry, `${field}.${key}`)];
   }));
 }
@@ -84,7 +96,7 @@ function environment(value: unknown, field: string): Readonly<Record<string, str
 function readTask(value: unknown, index: number): TaskConfig {
   const field = `tasks[${index}]`;
   const task = record(value, field);
-  checkFields(task, field, ['id', 'command', 'args', 'inputs', 'outputs', 'dependsOn', 'env']);
+  checkFields(task, field, ['id', 'command', 'args', 'inputs', 'outputs', 'dependsOn', 'inheritEnv', 'env']);
   const id = text(task.id, `${field}.id`);
   if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/u.test(id)) {
     throw new Error(`${field}.id must start with a letter or digit and contain only letters, digits, dots, underscores, or hyphens`);
@@ -95,6 +107,7 @@ function readTask(value: unknown, index: number): TaskConfig {
   }
   const dependsOn = textList(task.dependsOn, `${field}.dependsOn`);
   checkUnique(dependsOn, `${field}.dependsOn`);
+  const inheritEnv = inheritedEnvironment(task.inheritEnv, `${field}.inheritEnv`);
 
   return {
     id,
@@ -103,6 +116,7 @@ function readTask(value: unknown, index: number): TaskConfig {
     inputs: pathList(task.inputs, `${field}.inputs`, 'input'),
     outputs: pathList(task.outputs, `${field}.outputs`, 'output'),
     dependsOn,
+    ...(inheritEnv === undefined ? {} : { inheritEnv }),
     env: environment(task.env, `${field}.env`),
   };
 }

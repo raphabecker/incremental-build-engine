@@ -4,6 +4,7 @@
     {
       "id": "math",
       "command": "node",
+      "inheritEnv": [],
       "args": ["build.mjs", "copy", "src/math.mjs", "dist/math.mjs"],
       "inputs": ["build.mjs", "src/math.mjs"],
       "outputs": ["dist/math.mjs"]
@@ -11,6 +12,7 @@
     {
       "id": "labels",
       "command": "node",
+      "inheritEnv": [],
       "args": ["build.mjs", "copy", "src/labels.mjs", "dist/labels.mjs"],
       "inputs": ["build.mjs", "src/labels.mjs"],
       "outputs": ["dist/labels.mjs"]
@@ -18,6 +20,7 @@
     {
       "id": "package",
       "command": "node",
+      "inheritEnv": [],
       "args": ["build.mjs", "package"],
       "inputs": ["build.mjs", "dist/math.mjs", "dist/labels.mjs"],
       "outputs": ["dist/package.json", "dist/checksums.json"],

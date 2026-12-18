@@ -69,7 +69,8 @@ export class BuildPlanner {
   }
 
   environmentFor(taskId: string): Record<string, string> {
-    return taskEnvironment(this.#task(taskId).env, this.#inheritedEnvironment);
+    const task = this.#task(taskId);
+    return taskEnvironment(task.env, this.#inheritedEnvironment, task.inheritEnv);
   }
 
   async plan(targets?: readonly string[]): Promise<readonly BuildDecision[]> {
