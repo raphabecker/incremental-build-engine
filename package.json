@@ -15,7 +15,8 @@
     "build": "tsc -p tsconfig.json",
     "ibe": "node dist/cli/main.js",
     "typecheck": "tsc -p tsconfig.test.json",
-    "test": "node --test \"test/**/*.test.ts\""
+    "test": "npm run build && node --test \"test/**/*.test.ts\"",
+    "benchmark": "npm run build && node scripts/benchmark.mjs"
   },
   "devDependencies": {
     "@types/node": "24.19.4",

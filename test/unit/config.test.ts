@@ -157,6 +157,21 @@ test('rejects duplicate paths and overlapping output declarations', async (t) =>
   }
 });
 
+test('requires a declared dependency for generated files and directory inputs', async (t) => {
+  const root = await project(t);
+  const producer = { ...baseTask, outputs: ['dist/index.js'] };
+  const bridge = { id: 'prepare', command: 'node', dependsOn: ['compile'] };
+  for (const input of ['dist/index.js', 'dist']) {
+    const consumer = { id: 'package', command: 'node', inputs: [input] };
+    const filename = await writeConfig(root, { tasks: [producer, bridge, consumer] });
+    await assert.rejects(loadConfig(filename), /Task "package" must depend on "compile" to read generated input/u);
+    await writeConfig(root, { tasks: [producer, bridge, { ...consumer, dependsOn: ['prepare'] }] });
+    assert.deepEqual((await loadConfig(filename)).graph.transitiveDependenciesOf('package'), ['compile', 'prepare']);
+  }
+  const filename = await writeConfig(root, { tasks: [producer, { id: 'package', command: 'node', inputs: ['dist/index.js/child'] }] });
+  await assert.rejects(loadConfig(filename), /input .* is nested inside Task "compile" output/u);
+});
+
 test('rejects an existing directory as an output and a file as a parent', async (t) => {
   const root = await project(t);
   await mkdir(join(root, 'dist'));

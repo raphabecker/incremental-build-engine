@@ -107,8 +107,9 @@ function readTask(value: unknown, index: number): TaskConfig {
   };
 }
 
-function validateOutputs(tasks: readonly TaskConfig[]): void {
-  const owners = new Map<string, string>();
+function validateOutputs(tasks: readonly TaskConfig[], graph: TaskGraph): void {
+  const owners = new Map<string, { taskId: string; description: string }>();
+  const producersByDirectory = new Map<string, Set<string>>();
   for (const task of tasks) {
     const inputs = task.inputs.map(pathCollisionKey);
     for (const output of task.outputs) {
@@ -116,20 +117,45 @@ function validateOutputs(tasks: readonly TaskConfig[]): void {
       const description = `Task ${JSON.stringify(task.id)} output ${JSON.stringify(output)}`;
       const existing = owners.get(key);
       if (existing) {
-        throw new Error(`${description} has conflicting ownership with ${existing}`);
+        throw new Error(`${description} has conflicting ownership with ${existing.description}`);
       }
       if (inputs.some((input) => containsPath(input, key) || containsPath(key, input))) {
         throw new Error(`${description} overlaps an input of the same task`);
       }
-      owners.set(key, description);
+      owners.set(key, { taskId: task.id, description });
     }
   }
 
-  for (const [key, description] of owners) {
+  for (const [key, owner] of owners) {
     for (let parent = posix.dirname(key); parent !== '.'; parent = posix.dirname(parent)) {
       const existing = owners.get(parent);
       if (existing) {
-        throw new Error(`${description} is nested inside ${existing}`);
+        throw new Error(`${owner.description} is nested inside ${existing.description}`);
+      }
+      const producers = producersByDirectory.get(parent) ?? new Set<string>();
+      producers.add(owner.taskId);
+      producersByDirectory.set(parent, producers);
+    }
+  }
+
+  for (const task of tasks) {
+    let prerequisites: Set<string> | undefined;
+    for (const input of task.inputs) {
+      const key = pathCollisionKey(input);
+      const producer = owners.get(key);
+      const producers = new Set(producersByDirectory.get(key));
+      if (producer) producers.add(producer.taskId);
+      for (let parent = posix.dirname(key); parent !== '.'; parent = posix.dirname(parent)) {
+        const owner = owners.get(parent);
+        if (owner) {
+          throw new Error(`Task ${JSON.stringify(task.id)} input ${JSON.stringify(input)} is nested inside ${owner.description}`);
+        }
+      }
+      for (const id of producers) {
+        prerequisites ??= new Set(graph.transitiveDependenciesOf(task.id));
+        if (!prerequisites.has(id)) {
+          throw new Error(`Task ${JSON.stringify(task.id)} must depend on ${JSON.stringify(id)} to read generated input ${JSON.stringify(input)}`);
+        }
       }
     }
   }
@@ -155,7 +181,7 @@ function parseConfig(contents: string, projectRoot: string): BuildConfig {
 
   const tasks = config.tasks.map(readTask);
   const graph = new TaskGraph(tasks);
-  validateOutputs(tasks);
+  validateOutputs(tasks, graph);
   return { projectRoot, maxParallel, tasks, graph };
 }
 

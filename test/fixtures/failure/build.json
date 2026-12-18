@@ -1,0 +1,27 @@
+{
+  "maxParallel": 2,
+  "tasks": [
+    {
+      "id": "compile",
+      "command": "node",
+      "args": ["build.mjs", "compile"],
+      "inputs": ["build.mjs", "mode.txt"],
+      "outputs": ["dist/intermediate.txt"]
+    },
+    {
+      "id": "package",
+      "command": "node",
+      "args": ["build.mjs", "package"],
+      "inputs": ["build.mjs", "dist/intermediate.txt"],
+      "outputs": ["dist/package.txt"],
+      "dependsOn": ["compile"]
+    },
+    {
+      "id": "check",
+      "command": "node",
+      "args": ["build.mjs", "check"],
+      "inputs": ["build.mjs"],
+      "outputs": ["dist/check.txt"]
+    }
+  ]
+}

@@ -1,8 +1,6 @@
 # Incremental Build Engine
 
-Incremental Build Engine is a local build tool for projects that declare task inputs, outputs, and dependencies. Its goal is to reuse verified build outputs and run independent tasks concurrently.
-
-The command-line interface loads task declarations, constructs a dependency graph, and executes incremental builds.
+Incremental Build Engine is a standalone local build tool for projects that declare task inputs, outputs, and dependencies. Version 0.1.0 analyzes the task graph, detects content changes, reuses verified artifacts, and executes independent tasks concurrently. It uses TypeScript, Node.js 24, and native Node.js APIs, with zero third-party runtime dependencies.
 
 ## Quick start
 
@@ -77,7 +75,19 @@ Define tasks in a JSON file at the project root. Each task has a unique `id` and
 
 Input and output paths are relative to the configuration file's directory. Inputs can be files or directories. Each output must name a file owned by one task. Use portable filenames and declare paths outside the reserved `.incremental-build` directory. The loader accepts missing paths and rejects paths that traverse existing symlinks or junctions.
 
-Use `dependsOn` to list the tasks that must complete first, including tasks that produce any of your task's inputs. Task declarations can appear in any order. The loader rejects cycles and lists the tasks in the cycle so you can identify the dependencies to change.
+| Field | Meaning | Default |
+| --- | --- | --- |
+| `tasks` | Non-empty array of task definitions | Required |
+| `maxParallel` | Positive safe integer limiting simultaneous tasks | `1` |
+| `id` | Case-sensitive task name beginning with an ASCII letter or digit, followed by letters, digits, dots, underscores, or hyphens | Required |
+| `command` | Executable name or path | Required |
+| `args` | Ordered array of command arguments, passed individually | `[]` |
+| `inputs` | Declared file or directory paths, recursively fingerprinted | `[]` |
+| `outputs` | Expected regular file paths | `[]` |
+| `dependsOn` | IDs of direct prerequisites | `[]` |
+| `env` | String-valued environment overrides for the task | `{}` |
+
+Use `dependsOn` to list the tasks that must complete first, including tasks that produce any of your task's inputs. The loader checks that every producer of a declared generated input is a direct or transitive prerequisite. Output paths cannot overlap each other or a task's own inputs. Task declarations can appear in any order. The loader rejects cycles and lists the tasks in the cycle so you can identify the dependencies to change.
 
 ## Fingerprints and cache
 
@@ -95,9 +105,19 @@ When a prerequisite needs to run, the planner defers its dependents until their 
 
 The scheduler dispatches ready tasks in task ID order up to `maxParallel`. A failed task blocks its dependents while independent tasks continue. Before rebuilding a task, the engine invalidates its previous cache record and removes its declared outputs. A successful command must recreate those outputs before the engine records success.
 
-Commands run directly with their declared arguments and the project root as the working directory. On Windows, use an executable or an interpreter such as `node` for scripts. Use trusted project commands. They run with the current user's permissions and can access the filesystem and network. The executor captures UTF-8 standard output and standard error, exit status, and elapsed time.
+Commands run directly with their declared arguments and the project root as the working directory. On Windows, use an executable or an interpreter such as `node` for scripts. Use trusted project commands only. They run with the current user's permissions and can access the filesystem and network without isolation. The executor captures UTF-8 standard output and standard error, exit status, and elapsed time.
 
 The scheduler accepts an `AbortSignal`. Cancellation stops scheduling and terminates the direct child processes. Commands that start descendants are responsible for their cleanup. A project lock allows one build at a time. After abrupt termination, remove the empty `.incremental-build/build.lock` directory once you confirm the project has no active build.
+
+## Supported build contract
+
+The engine supports deterministic commands that read their declared inputs and prerequisite results, write their owned outputs, and finish all work before exiting. Declare configuration files, scripts, dependency lockfiles, and other relevant toolchain inputs. Keep external executable versions stable and keep inputs and the execution environment stable during a build. A task with no declared outputs is eligible for cache reuse based on its fingerprint alone.
+
+The initial release uses static dependencies, content verification, and metadata-only local caching. Output permissions participate in fingerprints, and artifact reuse requires the files to remain available in the project. Relocating a project, changing the command environment, or changing Node.js versions can invalidate task keys. File hashing incurs filesystem I/O even on unchanged builds. Read-only `plan` and `status` reflect a snapshot of the project and are best run between builds.
+
+Build reproducibility is verified for deterministic fixtures under the supported contract. Commands that read undeclared inputs, use nondeterministic data, mutate other tasks' outputs, or continue working after exit require additional controls for reproducible results.
+
+See [Architecture](docs/architecture.md) for the implementation and failure model, [Verification and performance](docs/verification.md) for measured results, and [Roadmap](docs/roadmap.md) for future work.
 
 ## Development
 
@@ -108,9 +128,12 @@ npm ci
 npm run typecheck
 npm test
 npm run build
+npm run benchmark
 ```
 
-The test runner uses Node.js to run TypeScript unit tests directly. The compiler emits JavaScript and source maps into `dist/`.
+The compiler emits JavaScript and source maps into `dist/`. `npm test` compiles the CLI, runs TypeScript unit tests, and exercises the compiled CLI through isolated end-to-end fixtures. The GitHub Actions workflow runs the verification suite on Linux and Windows. Development dependencies are pinned by the lockfile, and builds and tests can run offline after installation.
+
+Release changes and supported scope are recorded in [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
