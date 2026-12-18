@@ -138,3 +138,34 @@ test('rejects invalid commands, options and targets before changing artifacts', 
   }
   assert.equal(existsSync(join(directory, 'compiled.txt')), true);
 });
+
+test('ignores unrelated inherited variables without hiding changes visible to a task', async (t) => {
+  const { directory } = await project(t);
+  const selected = nodeTask('env', `require('node:fs').writeFileSync('out.txt',
+    JSON.stringify([process.env.IBE_INPUT, process.env.IBE_NOISE ?? null, process.env.IBE_FIXED]));`, {
+    outputs: ['out.txt'], inheritEnv: ['IBE_INPUT'], env: { IBE_FIXED: 'override' },
+  });
+  const inherited = nodeTask('default', `require('node:fs').writeFileSync('default.txt', process.env.IBE_NOISE);`, {
+    outputs: ['default.txt'],
+  });
+  await writeFile(join(directory, 'build.json'), JSON.stringify({ tasks: [selected, inherited] }));
+
+  function build(input: string, noise: string): string {
+    const result = spawnSync(process.execPath, [cli, 'build'], {
+      cwd: directory, encoding: 'utf8', timeout: 10_000,
+      env: { ...process.env, IBE_INPUT: input, IBE_NOISE: noise, IBE_FIXED: 'inherited' },
+    });
+    assert.equal(result.error, undefined);
+    assert.equal(result.status, 0, result.stderr + result.stdout);
+    return result.stdout;
+  }
+
+  assert.match(build('first', 'one'), /2 executed, 0 skipped/u);
+  assert.equal(await readFile(join(directory, 'out.txt'), 'utf8'), '["first",null,"override"]');
+  const changedNoise = build('first', 'two');
+  assert.match(changedNoise, /SKIPPED\s+env/u);
+  assert.match(changedNoise, /EXECUTED\s+default.*Task execution environment changed/u);
+  assert.equal(await readFile(join(directory, 'default.txt'), 'utf8'), 'two');
+  assert.match(build('second', 'two'), /EXECUTED\s+env.*Task execution environment changed/u);
+  assert.equal(await readFile(join(directory, 'out.txt'), 'utf8'), '["second",null,"override"]');
+});

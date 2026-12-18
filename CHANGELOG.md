@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Support Node.js 22.18.0 and newer, with source CLI execution, full tests and benchmarks available without installing dependencies.
+- Add optional restricted task environment inheritance to avoid invalidating cached artifacts because of unrelated inherited variables. Existing tasks continue to inherit the full environment unless they opt in.
+- Verify both source and compiled test paths on Linux and Windows using Node.js 22.18.0 and 24.
+
 ## 0.1.0
 
 - JSON project configuration with task validation, path normalization, output ownership, and generated-input dependency checks.

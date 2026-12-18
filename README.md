@@ -1,23 +1,21 @@
 # Incremental Build Engine
 
-Incremental Build Engine is a standalone local build tool for projects that declare task inputs, outputs, and dependencies. Version 0.1.0 analyzes the task graph, detects content changes, reuses verified artifacts, and executes independent tasks concurrently. It uses TypeScript, Node.js 24, and native Node.js APIs, with zero third-party runtime dependencies.
+Incremental Build Engine is a standalone local build tool for projects that declare task inputs, outputs, and dependencies. Version 0.1.0 analyzes the task graph, detects content changes, reuses verified artifacts, and executes independent tasks concurrently. It uses TypeScript, Node.js 22.18.0 or newer, and native Node.js APIs, with zero third-party runtime dependencies.
 
 ## Quick start
 
-Use Node.js 24 and npm. From the repository root, install the development dependencies and compile the CLI.
+Use Node.js 22.18.0 or newer. From the repository root, run the TypeScript CLI directly using Node's native type stripping. This works without npm installation, a compiler, or network access.
 
 ```sh
-npm ci
-npm run build
-node dist/cli/main.js --help
+node src/cli/main.ts --help
 ```
 
 Build the reports example twice to observe cache reuse.
 
 ```sh
-node dist/cli/main.js build --config examples/reports/build.json
-node dist/cli/main.js build --config examples/reports/build.json
-node dist/cli/main.js status --config examples/reports/build.json
+node src/cli/main.ts build --config examples/reports/build.json
+node src/cli/main.ts build --config examples/reports/build.json
+node src/cli/main.ts status --config examples/reports/build.json
 ```
 
 The first build generates `examples/reports/dist/report.md`. The second reuses all verified results. Change a quantity in `examples/reports/data/sales.json`, then run the same build command to rebuild the sales summary and report while reusing the stock summary.
@@ -25,13 +23,13 @@ The first build generates `examples/reports/dist/report.md`. The second reuses a
 The library example stages two independent JavaScript modules and produces a package manifest and checksums in `examples/library/dist/`.
 
 ```sh
-node dist/cli/main.js graph --config examples/library/build.json
-node dist/cli/main.js build package --config examples/library/build.json --jobs 2
+node src/cli/main.ts graph --config examples/library/build.json
+node src/cli/main.ts build package --config examples/library/build.json --jobs 2
 ```
 
 ## CLI commands
 
-Run `node dist/cli/main.js <command> [task ...] [options]` or `npm run ibe -- <command> [task ...] [options]`.
+Run `node src/cli/main.ts <command> [task ...] [options]` or `npm run ibe:offline -- <command> [task ...] [options]`. After compiling, `node dist/cli/main.js` and `npm run ibe --` are also available.
 
 | Command | Behavior |
 | --- | --- |
@@ -85,6 +83,7 @@ Input and output paths are relative to the configuration file's directory. Input
 | `inputs` | Declared file or directory paths, recursively fingerprinted | `[]` |
 | `outputs` | Expected regular file paths | `[]` |
 | `dependsOn` | IDs of direct prerequisites | `[]` |
+| `inheritEnv` | Optional list of inherited variable names, in addition to `PATH` and Windows `SystemRoot` | Inherit all |
 | `env` | String-valued environment overrides for the task | `{}` |
 
 Use `dependsOn` to list the tasks that must complete first, including tasks that produce any of your task's inputs. The loader checks that every producer of a declared generated input is a direct or transitive prerequisite. Output paths cannot overlap each other or a task's own inputs. Task declarations can appear in any order. The loader rejects cycles and lists the tasks in the cycle so you can identify the dependencies to change.
@@ -92,6 +91,8 @@ Use `dependsOn` to list the tasks that must complete first, including tasks that
 ## Fingerprints and cache
 
 The engine fingerprints file contents with SHA-256. Input snapshots include relative paths, file types, permissions, and missing paths. Task keys also include the task configuration, dependency results, project directory, Node.js version, platform, architecture, and effective environment. Declare scripts, lockfiles, and other files that can affect a task's output as inputs.
+
+By default, tasks inherit the full process environment and changes to any effective variable can invalidate their cache. Set `inheritEnv` to a list of the variable names a task needs (or `[]` when none are needed beyond executable lookup and process startup). `PATH` and, on Windows, `SystemRoot` are inherited when present. Explicit `env` overrides are always applied. Variables that are not selected are not passed to the child process, so excluding unrelated variables does not hide a change in inputs visible to the task. Both the examples and benchmark use restricted inheritance.
 
 The local cache stores one versioned record per task in `.incremental-build/`. It writes successful results after verifying the expected outputs. Cached artifacts stay at their declared paths, where the engine can verify their contents before reuse. Missing or invalid metadata is a cache miss.
 
@@ -121,7 +122,16 @@ See [Architecture](docs/architecture.md) for the implementation and failure mode
 
 ## Development
 
-Use Node.js 24 and npm. Install the development dependencies, then type-check, test, and compile the project.
+Run the full test suite and benchmark directly from a fresh checkout, without dependencies or network access:
+
+```sh
+node scripts/run-tests.mjs
+node scripts/benchmark.mjs --source
+```
+
+The equivalent npm commands are `npm run test:offline` and `npm run benchmark:offline`. Native type stripping executes TypeScript but does not perform static type checking.
+
+For type checking and compiled JavaScript verification, use npm to install the development dependencies (requires a populated npm cache or registry access), then run:
 
 ```sh
 npm ci
@@ -131,7 +141,7 @@ npm run build
 npm run benchmark
 ```
 
-The compiler emits JavaScript and source maps into `dist/`. `npm test` compiles the CLI, runs TypeScript unit tests, and exercises the compiled CLI through isolated end-to-end fixtures. The GitHub Actions workflow runs the verification suite on Linux and Windows. Development dependencies are pinned by the lockfile, and builds and tests can run offline after installation.
+The compiler emits JavaScript and source maps into `dist/`. `npm test` compiles the CLI, runs TypeScript unit tests, and exercises the compiled CLI through isolated end-to-end fixtures. The GitHub Actions workflow checks both the no-install and compiled test paths on Linux and Windows with Node.js 22.18.0 and 24. Development dependencies are pinned by the lockfile, and compilation and type checking can run offline after installation.
 
 Release changes and supported scope are recorded in [CHANGELOG.md](CHANGELOG.md).
 

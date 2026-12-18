@@ -9,17 +9,20 @@
     "ibe": "dist/cli/main.js"
   },
   "engines": {
-    "node": ">=24"
+    "node": ">=22.18.0"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "ibe": "node dist/cli/main.js",
+    "ibe:offline": "node src/cli/main.ts",
     "typecheck": "tsc -p tsconfig.test.json",
-    "test": "npm run build && node --test \"test/**/*.test.ts\"",
-    "benchmark": "npm run build && node scripts/benchmark.mjs"
+    "test": "npm run build && node scripts/run-tests.mjs --compiled",
+    "test:offline": "node scripts/run-tests.mjs",
+    "benchmark": "npm run build && node scripts/benchmark.mjs",
+    "benchmark:offline": "node scripts/benchmark.mjs --source"
   },
   "devDependencies": {
-    "@types/node": "24.19.4",
+    "@types/node": "22.20.8",
     "typescript": "5.9.3"
   }
 }

@@ -11,7 +11,9 @@ import { TaskCache } from '../../src/cache/task-cache.ts';
 import { hashJson } from '../../src/hashing/content.ts';
 
 const repository = fileURLToPath(new URL('../../', import.meta.url));
-const cli = join(repository, 'dist', 'cli', 'main.js');
+const cli = process.env.IBE_TEST_COMPILED === '1'
+  ? join(repository, 'dist', 'cli', 'main.js')
+  : join(repository, 'src', 'cli', 'main.ts');
 
 async function fixture(t: TestContext, source: string): Promise<string> {
   const root = await mkdtemp(join(tmpdir(), 'ibe-e2e-'));

@@ -6,7 +6,8 @@ import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 
-const cli = fileURLToPath(new URL('../dist/cli/main.js', import.meta.url));
+const cli = fileURLToPath(new URL(process.argv.includes('--source')
+  ? '../src/cli/main.ts' : '../dist/cli/main.js', import.meta.url));
 const groups = 3;
 const leavesPerGroup = 8;
 const inputBytes = 32 * 1024;
@@ -34,6 +35,7 @@ function task(id, inputFiles, dependencies = []) {
   return {
     id,
     command: process.execPath,
+    inheritEnv: [],
     args: ['worker.mjs', output, ...inputFiles],
     inputs: ['worker.mjs', ...inputFiles],
     outputs: [output],

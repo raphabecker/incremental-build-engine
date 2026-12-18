@@ -7,6 +7,7 @@ export interface TaskConfig {
   readonly inputs: readonly string[];
   readonly outputs: readonly string[];
   readonly dependsOn: readonly string[];
+  readonly inheritEnv?: readonly string[];
   readonly env: Readonly<Record<string, string>>;
 }
 

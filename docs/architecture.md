@@ -29,12 +29,12 @@ Files are read as streams and hashed with SHA-256. A deterministic sorted input 
 
 A task key hashes four component digests in a fixed order.
 
-- Configuration includes the task ID, executable, ordered arguments, sorted input and output lists, prerequisite IDs, and task environment overrides.
+- Configuration includes the task ID, executable, ordered arguments, sorted input and output lists, prerequisite IDs, task environment overrides and, when specified, the inherited variable allowlist.
 - Inputs include the canonical input snapshot.
 - Dependencies include each direct prerequisite ID, task key, and verified aggregate output digest, sorted by ID.
 - Environment includes the project root, Node.js version, platform, architecture, and effective environment entries.
 
-The effective environment is inherited and then overridden by the task. The planner uses the same environment for fingerprinting and for execution. Environment values are represented by hashes in cache metadata.
+The effective environment is inherited and then overridden by the task. An optional `inheritEnv` allowlist restricts inherited variables before overrides are applied; `PATH` and Windows `SystemRoot` remain inherited when present. By default, all variables are retained. Excluded variables are not supplied to the child process, rather than merely being omitted from the fingerprint. The planner uses the same environment for fingerprinting and for execution. Environment values are represented by hashes in cache metadata.
 
 ## Planning and execution
 

@@ -118,3 +118,21 @@ test('rejects a linked directory discovered inside an input tree', async (t) => 
 
   await assert.rejects(fingerprintInputs(root, task), /"src\/linked".*without symbolic links/u);
 });
+
+test('fingerprints only the effective environment when inheritance is restricted', async (t) => {
+  const root = await project(t);
+  const restricted = { ...task, inheritEnv: ['MODE'], env: { FIXED: 'override' } };
+  const inherited = { MODE: 'release', NOISE: 'first', FIXED: 'inherited', PATH: '/bin', SystemRoot: 'windows' };
+  const base = taskEnvironment(restricted.env, inherited, restricted.inheritEnv);
+  assert.equal(base.MODE, 'release');
+  assert.equal(base.FIXED, 'override');
+  assert.equal(base.PATH, '/bin');
+  assert.equal(base.NOISE, undefined);
+  if (process.platform === 'win32') assert.equal(base.SYSTEMROOT, 'windows');
+  const current = (changes: NodeJS.ProcessEnv) => fingerprintTask(root, restricted, [],
+    taskEnvironment(restricted.env, { ...inherited, ...changes }, restricted.inheritEnv));
+  assert.equal((await current({ NOISE: 'second' })).key, (await current({})).key);
+  assert.notEqual((await current({ MODE: 'debug' })).key, (await current({})).key);
+  assert.notEqual((await current({ PATH: '/other' })).key, (await current({})).key);
+  assert.equal(taskEnvironment({}, inherited).NOISE, 'first');
+});

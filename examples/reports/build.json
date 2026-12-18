@@ -4,6 +4,7 @@
     {
       "id": "sales",
       "command": "node",
+      "inheritEnv": [],
       "args": ["build.mjs", "sales"],
       "inputs": ["build.mjs", "data/sales.json"],
       "outputs": ["dist/sales.json"]
@@ -11,6 +12,7 @@
     {
       "id": "stock",
       "command": "node",
+      "inheritEnv": [],
       "args": ["build.mjs", "stock"],
       "inputs": ["build.mjs", "data/stock.json"],
       "outputs": ["dist/stock.json"]
@@ -18,6 +20,7 @@
     {
       "id": "report",
       "command": "node",
+      "inheritEnv": [],
       "args": ["build.mjs", "report"],
       "inputs": ["build.mjs", "dist/sales.json", "dist/stock.json"],
       "outputs": ["dist/report.md"],
